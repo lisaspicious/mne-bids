@@ -106,6 +106,32 @@ def test_read_eyetrack_optional_events(synthetic_eyetrack, event_eye, recording)
         np.testing.assert_allclose(raw.annotations.onset, [0.2])
 
 
+@pytest.mark.parametrize("event_eyes", [("eye1",), ("eye1", "eye2")])
+def test_read_eyetrack_physioevents_extras(synthetic_eyetrack, event_eyes):
+    """Extra physioevents columns such as message are kept in annotation extras."""
+    events = {
+        "onset": [0.2],
+        "duration": [0],
+        "trial_type": ["message"],
+        "message": ["# Message: 83"],
+    }
+    for recording in event_eyes:
+        path = (
+            synthetic_eyetrack.copy()
+            .update(recording=recording, suffix="physioevents", check=False)
+            .fpath
+        )
+        _write_tsv(path, events, compress=True)
+        _write_json(
+            path.with_suffix("").with_suffix(".json"),
+            {"Columns": list(events), "OnsetSource": "timestamp"},
+        )
+
+    raw = read_raw_bids(synthetic_eyetrack)
+    assert len(raw.annotations) == 1
+    assert raw.annotations.extras[0].get("message") == "# Message: 83"
+
+
 @pytest.mark.parametrize("duration_present", [True, False])
 @pytest.mark.parametrize(
     "source,unit,offset,onset,expected,sfreq",

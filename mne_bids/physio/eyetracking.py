@@ -667,7 +667,7 @@ def _read_one_eye_physio(raw_tsv_fpath):
 def _read_eyetrack_physioevents(bids_path, raw=None):
     from mne_bids.physio.generic import _read_physioevents
 
-    KEYS = ("onset", "duration", "description", "ch_names")
+    KEYS = ("onset", "duration", "description", "ch_names", "extras")
 
     def _mark_blinks_bad(ev):
         """Rename 'blink' to 'BAD_blink'."""
@@ -702,7 +702,9 @@ def _read_eyetrack_physioevents(bids_path, raw=None):
             eye, ev, sidecar = _get_recording_physioevents(path)
             ocular_events[eye] = ev
     if not ocular_events:
-        return {key: np.empty(0, dtype=object) for key in KEYS}
+        out = {key: np.empty(0, dtype=object) for key in KEYS}
+        out["extras"] = None
+        return out
 
     # binocular
     eyes = set(ocular_events)
@@ -753,9 +755,10 @@ def merge_binocular_physioevents(
     Parameters
     ----------
     left, right : dict[str, np.array]
-        Physioevents with keys: onset, duration, description, ch_names.
+        Physioevents with keys: onset, duration, description, ch_names, extras.
         onset/duration are in seconds. ch_names is a 1D array (len n_events) where each
-        entry is a tuple. e.g. Just like annotations.ch_names
+        entry is a tuple. e.g. Just like annotations.ch_names.
+        extras is a list of dicts (len n_events) or None, just like annotations.extras.
     sfreq : float
         Sampling frequency
     tol_samples : int
@@ -765,8 +768,9 @@ def merge_binocular_physioevents(
     Returns
     -------
     merged : dict[str, np.array]
-        Dict with keys onset, duration, description, ch_names.
+        Dict with keys onset, duration, description, ch_names, extras.
         Matched events are collapsed and their ch_names merged.
+        For matched events, the extras of the left-eye event are kept.
     """
 
     def _get_annot_arrays(ev):
@@ -775,17 +779,22 @@ def merge_binocular_physioevents(
         durs = ev["duration"].copy()
         descs = ev["description"].copy()
         chs = ev["ch_names"].copy()
+        extras = ev["extras"]
+        if extras is None:  # file had no extra columns
+            extras = [{} for _ in range(len(onsets))]
+        exs = np.empty(len(onsets), dtype=object)
+        exs[:] = extras
         # we will compare events in sample space, to avoid floating point comparisons.
         onsets_samp = np.round(onsets * sfreq).astype(np.int64)
         durs_samp = np.round(durs * sfreq).astype(np.int64)
-        return onsets, durs, descs, chs, onsets_samp, durs_samp
+        return onsets, durs, descs, chs, exs, onsets_samp, durs_samp
 
     def _merge_ch_names(left, right):
         # Assumes ch_names in left/right eye annots are exclusive.
         return np.concatenate([left, right])
 
-    l_on, l_du, l_de, l_ch, l_os, l_ds = _get_annot_arrays(left)
-    r_on, r_du, r_de, r_ch, r_os, r_ds = _get_annot_arrays(right)
+    l_on, l_du, l_de, l_ch, l_ex, l_os, l_ds = _get_annot_arrays(left)
+    r_on, r_du, r_de, r_ch, r_ex, r_os, r_ds = _get_annot_arrays(right)
 
     # Which right-eye events have already been matched to a left-eye event.
     used_r = np.zeros(len(r_os), dtype=bool)
@@ -821,6 +830,7 @@ def merge_binocular_physioevents(
     du = np.concatenate([l_du, r_du[keep_r]])
     de = np.concatenate([l_de, r_de[keep_r]])
     ch = np.concatenate([l_ch, r_ch[keep_r]])
+    ex = np.concatenate([l_ex, r_ex[keep_r]])
 
     # mne.Annotations will sort by onsets for us.. but its 1 line so doesn't hurt?
     order = np.argsort(on)
@@ -829,6 +839,7 @@ def merge_binocular_physioevents(
         duration=du[order],
         description=de[order],
         ch_names=ch[order],
+        extras=ex[order].tolist(),
     )
 
 
