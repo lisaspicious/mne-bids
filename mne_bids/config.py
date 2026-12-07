@@ -103,6 +103,7 @@ UNITS_BIDS_TO_FIFF_MAP = {
     "px": FIFF.FIFF_UNIT_PX,
     "pixel": FIFF.FIFF_UNIT_PX,
     "arbitrary": FIFF.FIFF_UNIT_NONE,
+    "mm": FIFF.FIFF_UNIT_M,  # stored as m in FIFF, scaled in _read_one_eye_physio
 }
 
 meg_manufacturers = {

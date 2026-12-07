@@ -8,6 +8,7 @@ import sys
 import mne
 import numpy as np
 import pytest
+from mne._fiff.constants import FIFF
 from mne.datasets import testing
 from mne.io import RawArray, read_raw_egi, read_raw_eyelink
 from mne.utils import check_version
@@ -104,6 +105,27 @@ def test_read_eyetrack_optional_events(synthetic_eyetrack, event_eye, recording)
         assert list(raw.annotations.description) == ["BAD_blink"]
         assert all(name.endswith(event_eye) for name in raw.annotations.ch_names[0])
         np.testing.assert_allclose(raw.annotations.onset, [0.2])
+
+
+def test_read_eyetrack_mm_units(synthetic_eyetrack):
+    """Pupil size in mm is converted to m; misc columns are left untouched."""
+    for recording in ("eye1", "eye2"):
+        json_path = (
+            synthetic_eyetrack.copy()
+            .update(recording=recording)
+            .fpath.with_suffix("")
+            .with_suffix(".json")
+        )
+        metadata = json.loads(json_path.read_text())
+        metadata["pupil_size"]["Units"] = "mm"
+        metadata["confidence"]["Units"] = "mm"
+        _write_json(json_path, metadata, overwrite=True)
+
+    raw = read_raw_bids(synthetic_eyetrack)
+    idx = raw.ch_names.index("pupil_size_eye1")
+    assert raw.info["chs"][idx]["unit"] == FIFF.FIFF_UNIT_M
+    np.testing.assert_allclose(raw.get_data(picks="pupil_size_eye1"), 0.003)
+    np.testing.assert_allclose(raw.get_data(picks="confidence_eye1"), 4)
 
 
 @pytest.mark.parametrize("duration_present", [True, False])
