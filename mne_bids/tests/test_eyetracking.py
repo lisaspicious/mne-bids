@@ -128,6 +128,27 @@ def test_read_eyetrack_mm_units(synthetic_eyetrack):
     np.testing.assert_allclose(raw.get_data(picks="confidence_eye1"), 4)
 
 
+def test_read_eyetrack_missing_units(synthetic_eyetrack):
+    """Columns without Units are read as arbitrary units."""
+    for recording in ("eye1", "eye2"):
+        json_path = (
+            synthetic_eyetrack.copy()
+            .update(recording=recording)
+            .fpath.with_suffix("")
+            .with_suffix(".json")
+        )
+        metadata = json.loads(json_path.read_text())
+        metadata["pupil_size"].pop("Units")
+        metadata["confidence"].pop("Units")
+        _write_json(json_path, metadata, overwrite=True)
+
+    raw = read_raw_bids(synthetic_eyetrack)
+    idx = raw.ch_names.index("pupil_size_eye1")
+    assert raw.info["chs"][idx]["unit"] == FIFF.FIFF_UNIT_NONE
+    np.testing.assert_allclose(raw.get_data(picks="pupil_size_eye1"), 3)
+    np.testing.assert_allclose(raw.get_data(picks="confidence_eye1"), 4)
+
+
 @pytest.mark.parametrize("duration_present", [True, False])
 @pytest.mark.parametrize(
     "source,unit,offset,onset,expected,sfreq",

@@ -639,7 +639,7 @@ def _read_one_eye_physio(raw_tsv_fpath):
     ch_info = {}
     # The first column is 'timestamp' so skip it
     for col_idx, ch_name in enumerate(cols[1:], start=1):
-        unit_str = sidecar[ch_name]["Units"]
+        unit_str = sidecar.get(ch_name, {}).get("Units", "arbitrary")
         ch_type = _infer_et_type(ch_name)
 
         # Append recording entity suffix (eye1/eye2) to channel names.
