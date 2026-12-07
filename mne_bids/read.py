@@ -1112,13 +1112,14 @@ def _build_event_annotations(
 
 
 def _handle_events_reading(
-    events_fname, raw, *, bids_root=None, events_json_fname=None
+    events_fname, raw, *, bids_root=None, events_json_fname=None, onset_offset=0.0
 ):
     """Read associated events.tsv and convert valid events to annotations on Raw."""
     events_dict = _from_tsv(events_fname)
     annotations_info, filtered_events_dict = _make_annotation_kwargs(
         events_dict, events_fname
     )
+    annotations_info["onset"] = annotations_info["onset"] - onset_offset
     event_id = annotations_info["event_id"]
 
     # Add events as Annotations, but keep essential Annotations present in raw file
@@ -1663,11 +1664,18 @@ def read_raw_bids(
             on_error="ignore",
             inherit=True,
         )
+        # events.tsv onsets are relative to the neural recording; physio data
+        # starts StartTime seconds later, so shift the events onto its timeline
+        onset_offset = 0.0
+        if bids_path.suffix == "physio":
+            physio_sidecar = bids_path.read_sidecar(suffix="physio", on_error="ignore")
+            onset_offset = physio_sidecar.get("StartTime", 0.0)
         raw, event_id = _handle_events_reading(
             events_fname,
             raw,
             bids_root=bids_root,
             events_json_fname=events_json_fname,
+            onset_offset=onset_offset,
         )
     raw = _attach_sidecars(raw, bids_path, on_ch_mismatch=on_ch_mismatch)
     # Read <match>_physioevents.{tsv.gz, json} files e.g. eyetrack blinks/saccades

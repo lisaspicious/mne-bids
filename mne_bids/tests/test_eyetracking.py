@@ -106,6 +106,30 @@ def test_read_eyetrack_optional_events(synthetic_eyetrack, event_eye, recording)
         np.testing.assert_allclose(raw.annotations.onset, [0.2])
 
 
+def test_read_eyetrack_events_tsv_start_time(synthetic_eyetrack):
+    """events.tsv onsets are shifted from neural time into eyetracking time."""
+    for recording in ("eye1", "eye2"):
+        json_path = (
+            synthetic_eyetrack.copy()
+            .update(recording=recording)
+            .fpath.with_suffix("")
+            .with_suffix(".json")
+        )
+        metadata = json.loads(json_path.read_text())
+        metadata["StartTime"] = 0.5
+        _write_json(json_path, metadata, overwrite=True)
+
+    events_path = (
+        synthetic_eyetrack.copy()
+        .update(recording=None, suffix="events", extension=".tsv")
+        .fpath
+    )
+    _write_tsv(events_path, {"onset": [0.7], "duration": [0], "trial_type": ["stim"]})
+
+    raw = read_raw_bids(synthetic_eyetrack)
+    np.testing.assert_allclose(raw.annotations.onset, [0.2])
+
+
 @pytest.mark.parametrize("duration_present", [True, False])
 @pytest.mark.parametrize(
     "source,unit,offset,onset,expected,sfreq",
