@@ -40,6 +40,8 @@
 .. _Kalle Mäkelä: https://github.com/Kallemakela
 .. _Kambiz Tavabi: https://github.com/ktavabi
 .. _Laetitia Fesselier: https://github.com/laemtl
+.. _Laetitia Herrmann: https://github.com/0lisaaaa2
+.. _Lisa Fabian: https://github.com/lisaspicious
 .. _Mainak Jas: https://jasmainak.github.io/
 .. _Mara Wolter: https://www.linkedin.com/in/marawolter/
 .. _Marijn van Vliet: https://github.com/wmvanvliet

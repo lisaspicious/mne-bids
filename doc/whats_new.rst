@@ -21,6 +21,8 @@ The following authors contributed for the first time. Thank you so much! 🤩
 
 * `Hamza Abdelhedi`_
 * `Shubham Padkonde`_
+* `Lisa Fabian`_
+* `Lisa Herrmann`_
 
 The following authors had contributed before. Thank you for sticking around! 🤘
 
