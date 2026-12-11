@@ -243,6 +243,14 @@ authors:
       family-names: Padkonde
     - given-names: Hamza
       family-names: Abdelhedi
+    - given-names: Lisa
+      family-names: Fabian
+      affiliation: 'University of Stuttgart, Germany'
+      orcid: 'https://orcid.org/0009-0008-0174-1640'
+    - given-names: Lisa
+      family-names: Herrmann
+      affiliation: 'University of Stuttgart, Germany'
+      orcid: 'https://orcid.org/0009-0002-8368-7145'
     - given-names: Alexandre
       family-names: Gramfort
       affiliation: 'Université Paris-Saclay, Inria, CEA, Palaiseau, France'
