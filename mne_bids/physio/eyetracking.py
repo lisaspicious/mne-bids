@@ -637,9 +637,15 @@ def _read_one_eye_physio(raw_tsv_fpath):
     )
 
     ch_info = {}
+    unknown_units = {}
     # The first column is 'timestamp' so skip it
     for col_idx, ch_name in enumerate(cols[1:], start=1):
         unit_str = sidecar.get(ch_name, {}).get("Units", "arbitrary")
+        # Units are free text in BIDS; read columns with units MNE does not
+        # know (e.g. "us") without a unit instead of failing
+        if unit_str not in UNITS_BIDS_TO_FIFF_MAP:
+            unknown_units[ch_name] = unit_str
+            unit_str = "arbitrary"
         ch_type = _infer_et_type(ch_name)
 
         # Append recording entity suffix (eye1/eye2) to channel names.
@@ -656,6 +662,12 @@ def _read_one_eye_physio(raw_tsv_fpath):
             ),
         )
 
+    if unknown_units:
+        warn(
+            f"Unknown units in {json_fpath.name}, these columns are read "
+            "without a unit: "
+            + ", ".join(f"{col} ({unit})" for col, unit in unknown_units.items())
+        )
     data_dict = _from_tsv(raw_tsv_fpath, dtypes=float)
     # Convert millimeters to meters (MNE uses SI units)
     for col_name in cols[1:]:
