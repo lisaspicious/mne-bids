@@ -3,7 +3,28 @@
 import json
 
 import numpy as np
-from mne.utils import _check_option, _validate_type
+from mne.utils import _validate_type
+
+
+def _onsets_to_seconds(onset, timestamps, sfreq):
+    """Convert device-timestamp onsets to seconds on the time axis of the samples.
+
+    Each onset is mapped onto its (fractional) sample position via the
+    timestamp column and divided by the sampling frequency. Thus onsets and
+    samples share one time axis, including any clock correction contained in
+    ``SamplingFrequency``. Rows without a timestamp (e.g. inserted grid
+    samples) are skipped; onsets outside the recording are extrapolated.
+    """
+    samples = np.flatnonzero(np.isfinite(timestamps))
+    stamps = timestamps[samples]
+    onset = np.asarray(onset, dtype=float)
+    position = np.interp(onset, stamps, samples)
+    # np.interp clamps at the edges; extrapolate linearly instead
+    slope = (samples[-1] - samples[0]) / (stamps[-1] - stamps[0])
+    before, after = onset < stamps[0], onset > stamps[-1]
+    position[before] = samples[0] + (onset[before] - stamps[0]) * slope
+    position[after] = samples[-1] + (onset[after] - stamps[-1]) * slope
+    return position / sfreq
 
 
 def _read_physioevents(bids_path, ch_names="auto"):
@@ -65,17 +86,9 @@ def _read_physioevents(bids_path, ch_names="auto"):
         annot_kwargs["onset"] = annot_kwargs["onset"] / sfreq
     else:  # values of a column of the physio file, e.g. device timestamps
         timestamps = np.asarray(_from_tsv(bids_path.fpath, dtypes=float)[source])
-        unit = physio_sidecar.get(source, {}).get("Units")
-        if unit is None:  # without units, use the sample index of each onset
-            annot_kwargs["onset"] = (
-                np.searchsorted(timestamps, annot_kwargs["onset"]) / sfreq
-            )
-        else:
-            scales = {"s": 1, "ms": 1e-3, "us": 1e-6, "µs": 1e-6, "ns": 1e-9}
-            _check_option("OnsetSource units", unit, scales)
-            annot_kwargs["onset"] = (annot_kwargs["onset"] - timestamps[0]) * scales[
-                unit
-            ]
+        annot_kwargs["onset"] = _onsets_to_seconds(
+            annot_kwargs["onset"], timestamps, sfreq
+        )
     n_annots = len(annot_kwargs["onset"])
     if ch_names:
         # This is the best way I could work out to create a 1D array of tuples

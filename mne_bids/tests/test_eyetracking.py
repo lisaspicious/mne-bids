@@ -248,6 +248,43 @@ def test_physioevents_onset_source(
     )
 
 
+def test_physioevents_onset_clock_drift(synthetic_eyetrack):
+    """Device-timestamp onsets are placed on the time axis of the samples.
+
+    The device clock runs 1% fast relative to SamplingFrequency (as after a
+    clock correction), and two inserted grid samples have no timestamp.
+    """
+    path = synthetic_eyetrack.fpath
+    data = _from_tsv(path, dtypes=float)
+    stamps = 5000 + np.arange(100) * 10 * 1.01  # ms, device clock 1% fast
+    with_gaps = stamps.copy()
+    with_gaps[[3, 4]] = np.nan
+    data["timestamp"] = with_gaps
+    _write_tsv(path, data, compress=True, overwrite=True)
+    json_path = path.with_suffix("").with_suffix(".json")
+    metadata = json.loads(json_path.read_text())
+    metadata["timestamp"]["Units"] = "ms"
+    _write_json(json_path, metadata, overwrite=True)
+    events_path = (
+        synthetic_eyetrack.copy().update(suffix="physioevents", check=False).fpath
+    )
+    # samples 50 and 99, halfway between samples 10 and 11, two samples early
+    onsets = [
+        stamps[50],
+        stamps[99],
+        (stamps[10] + stamps[11]) / 2,
+        stamps[0] - 2 * 10 * 1.01,
+    ]
+    events = {"onset": onsets, "duration": [0.05] * 4, "trial_type": ["blink"] * 4}
+    _write_tsv(events_path, events, compress=True)
+    _write_json(
+        events_path.with_suffix("").with_suffix(".json"),
+        {"Columns": list(events), "OnsetSource": "timestamp"},
+    )
+    annotations = _read_physioevents(synthetic_eyetrack, ch_names=None)
+    np.testing.assert_allclose(annotations["onset"], [0.5, 0.99, 0.105, -0.02])
+
+
 def _add_screen_metadata(calibrations):
     """Add BIDS-required screen metadata to eyetracking calibrations."""
     calibrations = [cal.copy() for cal in calibrations]
